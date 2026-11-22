@@ -6,14 +6,14 @@ public class SurfaceArea {
 	//sphere calculate surface area
 	public double calSurfArea(double r) {
 		double surfaceArea;
-		surfaceArea = 4*Math.PI*Math.pow(r,2);
+		surfaceArea = sphereNum*Math.PI*Math.pow(r,2);
 		
 		return surfaceArea;
 	}
 	//cone calculate surface  area
 	public double calSurfArea(double r, double h) {
 		double surfaceArea;
-		surfaceArea = Math.PI*r*(r+Math.sqrt(Math.pow(r, 2)+Math.pow(h, 2)));
+		surfaceArea = Math.PI*r*(r+Math.sqrt(Math.pow(r, rectPrismNum)+Math.pow(h, rectPrismNum)));
 		
 		return surfaceArea;
 	}

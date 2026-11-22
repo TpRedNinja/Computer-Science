@@ -2,6 +2,7 @@ import static java.lang.System.out;
 import static java.lang.System.err;
 import java.util.Scanner;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.io.*;
 
 
@@ -9,7 +10,16 @@ public class Driver {
 	public static void displayMenu() {
 		out.println("===== Please select a menu option from bellow =====\r\n"
 				+ "1. Lab part 1\r\n"
-				+ "2. Lab part 2\r");
+				+ "2. Lab part 2\r\n"
+				+ "3. Exit Program\r");
+	}
+	public static void displayMenuTwo() {
+		out.println("===== Please select a menu option from bellow =====\r\n"
+				+ "1. Display lowest average price of the year\r\n"
+				+ "2. Display highest average price of the year\r\n"
+				+ "3. Display average gas price for each month\r\n"
+				+ "4. Exit to menu\r\n"
+				+ "5. Exit Program\r");
 	}
 	public static boolean isValid(int thing, int numinputs) {
 		int[] validInputs = new int[numinputs];
@@ -32,30 +42,35 @@ public class Driver {
 		do {
 			displayMenu();
 			choice = s.nextInt();
-			if(!isValid(choice,2))
-				err.println("Error: please enter 1 or 2");
+			if(!isValid(choice,3))
+				err.println("Error: please enter a valid number for one of the options");
 			
-		}while (!isValid(choice,2));
-		s.close();
+		}while (!isValid(choice,3));
+		
 		switch(choice) {
 			case 1:
 				LoShu();
 				break;
 			case 2:
-				Gas();
+				Gas(s);
+				break;
+			case 3:
+				out.println("Goodbye");
 				break;
 			default:
 				break;
 		}
 		
-		
+		s.close();
 
 	}
 	
-	public static void Gas() {
+	// gas related functions
+	public static void Gas(Scanner s) {
 		ArrayList<FileInfo> info = new ArrayList<FileInfo>(60);
 		double price;
 		int week = 1;
+		int choice;
 		try {
 			File f = new File("1994_Weekly_Gas_Averages.txt");
 			Scanner input = new Scanner(f);
@@ -64,15 +79,123 @@ public class Driver {
 				info.add(new FileInfo(price, week));
 				week++;
 			}
+			input.close();
 		}catch (FileNotFoundException e) {
 			err.println("Error: File not found: " + e.getMessage());
 		}
-		out.println();
+		do {
+			displayMenuTwo();
+			choice = s.nextInt();
+			if(!isValid(choice,5))
+				err.println("Error: please enter a valid number for one of the options");
+			
+		}while(!isValid(choice,5));
+		switch(choice) {
+		case 1:
+			lowAvg(info);
+			Gas(s);
+			break;
+		case 2:
+			highAvg(info);
+			Gas(s);
+			break;
+		case 3:
+			monthAvg(info);
+			Gas(s);
+			break;
+		case 4:
+			main(new String[0]);
+			break;
+		case 5:
+			out.println("Goodbye");
+			break;
+		default:
+			break;
+		}
 		
-		
+		/*for(int i = 0; i < info.size();i++)
+		{
+			out.println("week " + info.get(i).week + " average gas price: " 
+		+ info.get(i).price + " month: " + info.get(i).month);
+		}*/
 		
 	}
 	
+	public static void lowAvg(ArrayList<FileInfo> info) {
+		double lowestPrice = 100.0;
+		int lowestWeek = 0;
+		String lowestMonth = "";
+		for (int i = 0; i < info.size(); i++) {
+			if (info.get(i).price < lowestPrice) {
+				lowestPrice = info.get(i).price;
+				lowestWeek = info.get(i).week;
+				lowestMonth = info.get(i).month;
+			}
+		}
+		out.println("The lowest average price is week " + lowestWeek +
+				" at $" + lowestPrice + " in the month of " + lowestMonth);
+	}
+	
+	public static void highAvg(ArrayList<FileInfo> info) {
+		double highestPrice = 0.0;
+		int highestWeek = 0;
+		String highestMonth = "";
+		for (int i = 0; i < info.size(); i++) {
+			if (info.get(i).price > highestPrice) {
+				highestPrice = info.get(i).price;
+				highestWeek = info.get(i).week;
+				highestMonth = info.get(i).month;
+			}
+		}
+		out.println("The highest average price is week " + highestWeek +
+				" at $" + highestPrice + " in the month of " + highestMonth);
+		
+	}
+	
+	public static void monthAvg(ArrayList<FileInfo> info) {
+		final int[] lastFiveWeeks = {5,18,31,44};
+		final int[] lastFourWeeks = {9,13,22,26,35,39,48,52};
+		final String[] fiveWeeks = {"January", "April", "July", "October"};
+		double avgPrice = 0.0;
+		
+		for (int i = 0; i < info.size(); i++) {
+			FileInfo current = info.get(i);   // set once, never changes, so it's allowed
+			// if a 5 week month
+			if(Arrays.stream(fiveWeeks).anyMatch(current.month::equals)) {
+				// if is one of the last weeks for a 5 week month
+				if(Arrays.stream(lastFiveWeeks).anyMatch(n -> n == current.week)) {
+					// add the final weeks price
+					avgPrice += current.price;
+					// divide by 5
+					avgPrice = avgPrice/5;
+					// display
+					out.printf("The average price for %s is $%.3f\n", current.month, avgPrice);
+					// reset variable
+					avgPrice = 0.0;
+				} else {
+					// add price
+					avgPrice += current.price;
+				}
+			} else {
+				// if is one of the last weeks for a 4 week month
+				if(Arrays.stream(lastFourWeeks).anyMatch(n -> n == current.week)) {
+					// add the final weeks price
+					avgPrice += current.price;
+					// divide by 4
+					avgPrice = avgPrice/4;
+					// display
+					out.printf("The average price for %s is $%.3f\n", current.month, avgPrice);
+					// reset variable
+					avgPrice = 0.0;
+				} else {
+					// add price
+					avgPrice += current.price;
+				}
+			}
+		}
+	}
+	
+	// LoShu related functions
 	public static void LoShu() {
 		int [][] hell = {{1,5,8},{9,7,6},{2,3,4}};
 		int [][] Test1LoShu = {{4,9,2},{3,5,7},{8,1,6}};
@@ -81,6 +204,7 @@ public class Driver {
 		isLoShu(hell);
 		isLoShu(Test1LoShu);
 		isLoShu(test2LoShu);
+		main(new String[0]);
 	}
 	
 	public static String arrayToString(int[][] arr) {
