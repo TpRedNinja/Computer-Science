@@ -3,7 +3,10 @@ import java.util.Scanner;
 import java.io.*;
 
 public class Game {
-	static boolean g_reverse = true;
+	static boolean g_reverse = false;
+	static boolean g_isOver = false;
+	static boolean g_firstTurn = true;
+	static int g_playerIndex = 0;
 	public static void main(String[] args) {
 		Scanner input = new Scanner(System.in);
 		Player currentPlayer;
@@ -26,7 +29,7 @@ public class Game {
 			numPlayers[i] = new Player(name);
 		}
 		// set to the first player
-		currentPlayer = numPlayers[0];
+		currentPlayer = numPlayers[g_playerIndex];
 		// call deal cards
 		dealCard(numPlayers, currentPlayer);
 		
@@ -46,96 +49,123 @@ public class Game {
 	public static void playTurn(Player[] numPlayers, Player currentPlayer, Scanner input, Card currentCard) {
 		int curCard;
 		int num;
-		for(int i = 0; i < numPlayers.length; i++) {
-				currentPlayer = numPlayers[i];
-				do {
-					System.out.println("Color is: " + currentCard.getColor());
-					System.out.println("Last played card is: " + currentCard.getType());
-					currentPlayer.displayHand();
-					do {
-						System.out.println("Pick a card to be played 1-" + currentPlayer.getHand().size());
-						num = input.nextInt();
-					}while(num < 1 || num > currentPlayer.getHand().size());
-					curCard = num-1;
-				}while(!validCard(numPlayers,currentPlayer,currentCard,input,curCard));
-				if(validCard(numPlayers,currentPlayer,currentCard,input,curCard)) {
-					currentCard = currentPlayer.getHand().get(curCard);
-					
+		do {
+			// apply the card effect
+			if(g_firstTurn) { // if first turn then do check for the card being 0-9
+				switch(currentCard.getType()) {
+				case PLUSTWO -> currentPlayer = plusTwo(numPlayers,currentPlayer);
+				case SKIP -> currentPlayer = skipTurn(numPlayers,currentPlayer);
+				case REVERSE -> currentPlayer = reverse(numPlayers,currentPlayer);
+				case WILD -> currentPlayer = wild(numPlayers, currentPlayer, currentCard, input);
+				case WILDFOUR -> currentPlayer = wildFour(numPlayers, currentPlayer, currentCard, input);
 				}
+				g_firstTurn = false;
+			} else { // if not first turn then do
+				switch(currentCard.getType()) {
+				case ZERO,ONE,TWO,THREE,FOUR,FIVE,SIX,SEVEN,EIGHT,NINE -> currentPlayer = nextPlayer(numPlayers, currentPlayer);
+				case PLUSTWO -> currentPlayer = plusTwo(numPlayers,currentPlayer);
+				case SKIP -> currentPlayer = skipTurn(numPlayers,currentPlayer);
+				case REVERSE -> currentPlayer = reverse(numPlayers,currentPlayer);
+				case WILD -> currentPlayer = wild(numPlayers, currentPlayer, currentCard, input);
+				case WILDFOUR -> currentPlayer = wildFour(numPlayers, currentPlayer, currentCard, input);
+				}
+			}
+			
+			// ask the current player what they want to do
+			do {
+				System.out.println("Current Player: " + currentPlayer.getName());
+				System.out.println("Color is: " + currentCard.getColor());
+				System.out.println("Last played card is: " + currentCard.getType());
+				currentPlayer.displayHand();
+				do {
+					do {
+						System.out.println("Pick a card to be played 1-" + currentPlayer.getHand().size() + " or 0 to draw a card");
+						num = input.nextInt();
+						if(num == 0)
+							currentPlayer.drawCard(true);
+						
+					}while (num == 0);
+				}while(num < 1 || num > currentPlayer.getHand().size());
+				curCard = num-1;
+			}while(!validCard(numPlayers,currentPlayer,currentCard,curCard));
+			
+			if(validCard(numPlayers,currentPlayer,currentCard,curCard)) {
+				currentCard = currentPlayer.getHand().get(curCard);
 				currentPlayer.getHand().remove(curCard);
-				isUno(numPlayers,currentPlayer,currentCard);
-				gameOver(numPlayers, currentPlayer, currentCard);
-				
 			}
+			isUno(numPlayers,currentPlayer,currentCard);
+			gameOver(numPlayers, currentPlayer, currentCard);
+		}while(!g_isOver);
+		
+		
 	}
 	
-	public static void nextPlayer(Player[] numPlayers, Player currentPlayer) {
-		for(int i = 0; i < numPlayers.length; i++) {
-			if(numPlayers[i].getName() == currentPlayer.getName()) {
-				currentPlayer = numPlayers[i+1];
-			}
+	public static Player nextPlayer(Player[] numPlayers, Player currentPlayer) {
+		if(!g_reverse) {
+			g_playerIndex = (g_playerIndex+1)%numPlayers.length;
+		} else {
+			g_playerIndex = (g_playerIndex-1+numPlayers.length)%numPlayers.length;
 		}
+		
+		currentPlayer = numPlayers[g_playerIndex];
+		return currentPlayer;
 	}
 	
-	public static boolean validCard(Player[] numPlayers, Player currentPlayer, Card currentCard,Scanner input, int selectedCard) {
+	public static boolean validCard(Player[] numPlayers, Player currentPlayer, Card currentCard,int selectedCard) {
 		if(currentPlayer.getHand().get(selectedCard).getColor() == currentCard.getColor() 
-			&& (currentPlayer.getHand().get(selectedCard).getType() != CardType.WILD || currentPlayer.getHand().get(selectedCard).getType() != CardType.WILDFOUR)) {
-			switch(currentPlayer.getHand().get(selectedCard).getType()) {
-			case ZERO, ONE,TWO,THREE,FOUR,FIVE,SIX,SEVEN,EIGHT,NINE -> currentCard = currentPlayer.getHand().get(selectedCard);
-			case PLUSTWO -> plusTwo(numPlayers,currentPlayer,currentCard);
-			case SKIP -> skipTurn(numPlayers,currentPlayer,currentCard);
-			case REVERSE -> reverse(numPlayers,currentPlayer,currentCard,g_reverse);
-			}
+			&& (currentPlayer.getHand().get(selectedCard).getType() != CardType.WILD || 
+			currentPlayer.getHand().get(selectedCard).getType() != CardType.WILDFOUR)) {
+			return true;
 		} else if(currentPlayer.getHand().get(selectedCard).getType() == CardType.WILD || currentPlayer.getHand().get(selectedCard).getType() == CardType.WILDFOUR) {
-			if(currentPlayer.getHand().get(selectedCard).getType() == CardType.WILD)
-				wild(numPlayers,currentPlayer,currentCard,input, selectedCard);
-			else if ( currentPlayer.getHand().get(selectedCard).getType() == CardType.WILDFOUR)
-				wildFour(numPlayers,currentPlayer,currentCard, input,selectedCard);
+			return true;
 		} else if(currentPlayer.getHand().get(selectedCard).getType() == currentCard.getType()) {
-			switch(currentPlayer.getHand().get(selectedCard).getType()) {
-			case ZERO, ONE,TWO,THREE,FOUR,FIVE,SIX,SEVEN,EIGHT,NINE -> currentCard = currentPlayer.getHand().get(selectedCard);
-			case PLUSTWO -> plusTwo(numPlayers,currentPlayer,currentCard);
-			case SKIP -> skipTurn(numPlayers,currentPlayer,currentCard);
-			case REVERSE -> reverse(numPlayers,currentPlayer,currentCard, g_reverse);
-			}
+			return true;
 		} else {
 			return false;
 		}
-		return true;
 	}
 	
-	public static void plusTwo(Player[] numPlayers, Player currentPlayer, Card currentCard) {
-		skipTurn(numPlayers,currentPlayer, currentCard);
+	public static Player plusTwo(Player[] numPlayers, Player currentPlayer) {
+		if(!g_firstTurn)
+			currentPlayer = nextPlayer(numPlayers, currentPlayer);
 		currentPlayer.drawCard(true);
 		currentPlayer.drawCard(true);
+		currentPlayer = nextPlayer(numPlayers,currentPlayer);
+		return currentPlayer;
 	}
 	
 	
-	public static void skipTurn(Player[] numPlayers, Player currentPlayer, Card currentCard) {
-		nextPlayer(numPlayers,currentPlayer);
+	public static Player skipTurn(Player[] numPlayers, Player currentPlayer) {
+		currentPlayer = nextPlayer(numPlayers,currentPlayer); // set to the skipped person
+		if(!g_firstTurn)
+			currentPlayer = nextPlayer(numPlayers,currentPlayer); // set to the person after the skipped person
+		return currentPlayer;
 	}
 	
-	public static void reverse(Player[] numPlayers, Player currentPlayer, Card currentCard, boolean reverse) {
-		if(reverse) {
+	public static Player reverse(Player[] numPlayers, Player currentPlayer) {
+		if(g_reverse) {
 			g_reverse = false;
-			for(int i = 0; i < numPlayers.length; i++) {
-				if(numPlayers[i].getName() == currentPlayer.getName()) {
-					currentPlayer = numPlayers[i-1];
-				}
-			}
+			currentPlayer = nextPlayer(numPlayers,currentPlayer);
+			
 		} else {
 			g_reverse = true;
-			nextPlayer(numPlayers,currentPlayer);
+			currentPlayer = nextPlayer(numPlayers,currentPlayer);
 		}
+		
+		return currentPlayer;
 		
 	}
 	
-	public static void wild(Player[] numPlayers, Player currentPlayer, Card currentCard, Scanner input, int selectedCard) {
-		currentCard = currentPlayer.getHand().get(selectedCard);
+	public static Player wild(Player[] numPlayers, Player currentPlayer, Card currentCard, Scanner input) {
 		int wildColor = 0; 
 		do {
+			if(g_firstTurn) {
+				System.out.println("Current Player: " + currentPlayer.getName());
+				System.out.println("Color is: " + currentCard.getColor());
+				System.out.println("Last played card is: " + currentCard.getType());
+			}
 			System.out.println("What color do you want to set the table?");
-			System.out.println("Choices:\n"
+			System.out.println("Choices:\n "
 					+ "1 for RED \n "
 					+ "2 for BLUE\n "
 					+ "3 for GREEN\n "
@@ -159,55 +189,102 @@ public class Game {
 			currentCard.setColor(Color.YELLOW);
 			break;
 		}
+		if(g_firstTurn)
+			return currentPlayer;
+		else
+			return currentPlayer = nextPlayer(numPlayers,currentPlayer);
 		
 	}
 	
-	public static void wildFour(Player[] numPlayers, Player currentPlayer, Card currentCard,Scanner input, int selectedCard) {
-		currentCard = currentPlayer.getHand().get(selectedCard);
+	public static Player wildFour(Player[] numPlayers, Player currentPlayer, Card currentCard,Scanner input) {
 		int wildColor = 0; 
-		do {
-			System.out.println("What color do you want to set the table?");
-			System.out.println("Choices:\n"
-					+ "1 for RED \n "
-					+ "2 for BLUE\n "
-					+ "3 for GREEN\n "
-					+ "4 for YELLOW");
-			wildColor = input.nextInt();
-			if(wildColor < 1 || wildColor > 4) {
-				System.err.println("Error: Invalid input");
+		if(g_firstTurn) {
+			System.out.println("Current Player: " + currentPlayer.getName());
+			System.out.println("Color is: " + currentCard.getColor());
+			System.out.println("Last played card is: " + currentCard.getType());
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			System.out.println(currentPlayer.getName() + " You drew 4 cards skipping your turn");
+			currentPlayer = nextPlayer(numPlayers, currentPlayer);
+			do {
+				
+				System.out.println("What color do you want to set the table?");
+				System.out.println("Choices:\n"
+						+ "1 for RED \n "
+						+ "2 for BLUE\n "
+						+ "3 for GREEN\n "
+						+ "4 for YELLOW");
+				wildColor = input.nextInt();
+				if(wildColor < 1 || wildColor > 4) {
+					System.err.println("Error: Invalid input");
+				}
+			}while(wildColor < 1 || wildColor > 4);
+			switch(wildColor) {
+			case 1:
+				currentCard.setColor(Color.RED);
+				break;
+			case 2:
+				currentCard.setColor(Color.BLUE);
+				break;
+			case 3:
+				currentCard.setColor(Color.GREEN);
+				break;
+			case 4:
+				currentCard.setColor(Color.YELLOW);
+				break;
 			}
-		}while(wildColor < 1 || wildColor > 4);
-		switch(wildColor) {
-		case 1:
-			currentCard.setColor(Color.RED);
-			break;
-		case 2:
-			currentCard.setColor(Color.BLUE);
-			break;
-		case 3:
-			currentCard.setColor(Color.GREEN);
-			break;
-		case 4:
-			currentCard.setColor(Color.YELLOW);
-			break;
+		} else {
+			do {
+				
+				System.out.println("What color do you want to set the table?");
+				System.out.println("Choices:\n"
+						+ "1 for RED \n "
+						+ "2 for BLUE\n "
+						+ "3 for GREEN\n "
+						+ "4 for YELLOW");
+				wildColor = input.nextInt();
+				if(wildColor < 1 || wildColor > 4) {
+					System.err.println("Error: Invalid input");
+				}
+			}while(wildColor < 1 || wildColor > 4);
+			switch(wildColor) {
+			case 1:
+				currentCard.setColor(Color.RED);
+				break;
+			case 2:
+				currentCard.setColor(Color.BLUE);
+				break;
+			case 3:
+				currentCard.setColor(Color.GREEN);
+				break;
+			case 4:
+				currentCard.setColor(Color.YELLOW);
+				break;
+			}
+			currentPlayer = nextPlayer(numPlayers, currentPlayer);
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			currentPlayer.drawCard(true);
+			System.out.println(currentPlayer.getName() + " You drew 4 cards skipping your turn");
+			currentPlayer = nextPlayer(numPlayers, currentPlayer);
 		}
-		nextPlayer(numPlayers, currentPlayer);
-		currentPlayer.drawCard(true);
-		currentPlayer.drawCard(true);
-		currentPlayer.drawCard(true);
-		currentPlayer.drawCard(true);
-		skipTurn(numPlayers, currentPlayer, currentCard);
+		
+		return currentPlayer;
 	}
 	
 	public static void isUno(Player[] numPlayers, Player currentPlayer, Card currentCard) {
 		if(currentPlayer.hasUno())
-			System.out.println("Player: " + currentPlayer.getName() + "has UNO!");
+			System.out.println("Player: " + currentPlayer.getName() + " has UNO!");
 	}
 	
 	public static void gameOver(Player[] numPlayers, Player currentPlayer, Card currentCard) {
 		if(currentPlayer.getHand().size() == 0) {
 			System.out.println("GAME OVER!");
-			System.out.println("Player: " + currentPlayer.getName() + "WON!");
+			System.out.println("Player: " + currentPlayer.getName() + " WON!");
+			g_isOver = true;
 		}
 	}
 	
