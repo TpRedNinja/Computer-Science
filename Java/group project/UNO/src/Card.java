@@ -7,7 +7,7 @@ public class Card {
 	CardType type;
 	int pts;
 	
-	// constructor
+	// constructors
 	public Card(){
 		setRanType();
 		setRanColor();
@@ -21,7 +21,7 @@ public class Card {
 			setPts(type);
 		
 	}
-	
+	//copy constructor
 	public Card(Card card) {
 		this.color = card.color;
 		this.type = card.type;
