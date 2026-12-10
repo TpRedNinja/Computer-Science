@@ -1,6 +1,5 @@
 // Made by Connor
 import java.util.Scanner;
-import java.io.*;
 
 public class Game {
 	static boolean g_reverse = false;
@@ -76,14 +75,14 @@ public class Game {
 				System.out.println("Current Player: " + currentPlayer.getName());
 				System.out.println("Color is: " + currentCard.getColor());
 				System.out.println("Last played card is: " + currentCard.getType());
-				currentPlayer.displayHand();
+				
 				do {
 					do {
+						currentPlayer.displayHand();
 						System.out.println("Pick a card to be played 1-" + currentPlayer.getHand().size() + " or 0 to draw a card");
 						num = input.nextInt();
 						if(num == 0)
 							currentPlayer.drawCard(true);
-						
 					}while (num == 0);
 				}while(num < 1 || num > currentPlayer.getHand().size());
 				curCard = num-1;
@@ -104,7 +103,10 @@ public class Game {
 		if(!g_reverse) {
 			g_playerIndex = (g_playerIndex+1)%numPlayers.length;
 		} else {
-			g_playerIndex = (g_playerIndex-1+numPlayers.length)%numPlayers.length;
+			if(numPlayers.length == 2)
+				g_playerIndex = (g_playerIndex-1+numPlayers.length)%numPlayers.length;
+			else
+				g_playerIndex = (g_playerIndex-1+numPlayers.length)%numPlayers.length;
 		}
 		
 		currentPlayer = numPlayers[g_playerIndex];
@@ -281,14 +283,29 @@ public class Game {
 	}
 	
 	public static void gameOver(Player[] numPlayers, Player currentPlayer, Card currentCard) {
+		SaveFile file;
+		
 		if(currentPlayer.getHand().size() == 0) {
+			currentPlayer.setPoints(gameResult(numPlayers,currentPlayer,currentCard));
+			file = new SaveFile(currentPlayer.getPoints(), numPlayers, currentPlayer);
 			System.out.println("GAME OVER!");
 			System.out.println("Player: " + currentPlayer.getName() + " WON!");
 			g_isOver = true;
 		}
 	}
 	
-	public static void gameResult(Player[] numPlayers, Player currentPlayer, Card currentCard) {
-		
+	public static int gameResult(Player[] numPlayers, Player currentPlayer, Card currentCard) {
+		int pts = 0;
+		for (int i = 0; i< numPlayers.length; i++) {
+			if(currentPlayer.getName() == numPlayers[i].getName())
+				continue;
+			else {
+				for(int j = 0;  j < numPlayers[i].getHand().size(); j++) {
+					pts += numPlayers[i].getHand().get(j).getpts();
+				}
+			}
+				
+		}
+		return pts;
 	}
 }
