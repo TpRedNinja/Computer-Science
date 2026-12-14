@@ -1,13 +1,13 @@
 // made by Harris
 import java.util.Random;
 
-public class Card {
+public class Card implements Comparable<Card>{
 	// properties
-	Color color;
-	CardType type;
-	int pts;
+	private Color color;
+	private CardType type;
+	private int pts;
 	
-	// constructor
+	// constructors
 	public Card(){
 		setRanType();
 		setRanColor();
@@ -21,19 +21,39 @@ public class Card {
 			setPts(type);
 		
 	}
-	
+	//copy constructor
 	public Card(Card card) {
 		this.color = card.color;
 		this.type = card.type;
 		this.pts = card.pts;
 	}
 	
-	// methods needed for stuff
+	// private helper methods
 	private void setRanType() { // set a random card type
+		CardOdds cardOdds = CardOdds.EQUAL;
 		Random rand = new Random();
-		int ran = rand.nextInt(CardType.values().length);
-		type = CardType.values()[ran];
+		
+		// make sure game has been made
+		if(Game.state != null)
+			cardOdds = Game.state.getRules().getCardOdds();
+		
+		// if its equal normal logic
+		if(cardOdds == CardOdds.EQUAL) {
+			int ran = rand.nextInt(CardType.values().length);
+			type = CardType.values()[ran];
+		} else {
+			int ran = rand.nextInt(108);
+			for(CardType types: CardType.values()) {
+				ran -= weight(types);
+				if(ran < 0) {
+					type = types;
+					return;
+				}
+			}
+		}
+
 	}
+	
 	private void setRanColor() { // set a random color wild/wild plus four is none for now
 		Random rand = new Random();
 		if(type == CardType.WILD || type == CardType.WILDFOUR)
@@ -43,6 +63,7 @@ public class Card {
 			color = Color.values()[ran];
 		}
 	}
+	
 	private void setPts(CardType type){
 		pts = switch(type) {
 		case ZERO -> 0;
@@ -58,6 +79,55 @@ public class Card {
 		case PLUSTWO, SKIP, REVERSE -> 20;
 		case WILD,WILDFOUR -> 50;
 		};
+	}
+	
+	private int weight(CardType ct) {
+		return switch(ct) {
+		case ZERO -> 4;
+		case ONE,TWO,THREE,FOUR,FIVE,SIX,SEVEN,EIGHT,NINE,PLUSTWO,SKIP,REVERSE -> 8;
+		case WILD,WILDFOUR -> 4;
+		};
+	}
+	
+	// public helper methods
+	public boolean isWild() {
+		return switch(type) {
+		case WILD, WILDFOUR -> true;
+		default -> false;
+		};
+	}
+	
+	public boolean isActionCard() {
+		return switch(type) {
+		case WILD, WILDFOUR, SKIP,PLUSTWO,REVERSE -> true;
+		default -> false;
+		};
+	}
+	
+	public boolean canPlayOn(Card top) {
+		if(isWild()) {
+			return true;
+		} else if(top.getType() == type) {
+			return true;
+		} else if (top.getColor() == color) {
+			return true;
+		}
+		return false;
+	}
+	
+	//override methods
+	@Override
+	public String toString() {
+		return getColor() + " " + getType();
+	}
+	@Override
+	public int compareTo(Card other) {
+		int color = this.color.compareTo(other.getColor());
+		int type = this.type.compareTo(other.getType());
+		if(color != 0)
+			return color;
+		else
+			return type;
 	}
 	
 	// getters and setters

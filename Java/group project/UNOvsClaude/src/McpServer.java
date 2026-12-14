@@ -194,7 +194,7 @@ public class McpServer {
 				"Play a card from your hand. card_number is the card_number shown in your_hand. Illegal plays are rejected without penalty.",
 				schema(Map.of("card_number", prop("integer", "1-based position of the card in your_hand")), List.of("card_number"))));
 		tools.add(tool("draw_card",
-				"Draw one card from the deck instead of playing. You may then play any playable card or draw again.",
+				"Draw a card from the deck instead of playing. Normally you may then play any playable card or draw again. If the state shows can_pass, you already drew this turn and draw_card passes your turn.",
 				schema(Map.of(), List.of())));
 		Map<String, Object> color = prop("string", "The color the table should play next");
 		color.put("enum", List.of("RED", "BLUE", "GREEN", "YELLOW"));

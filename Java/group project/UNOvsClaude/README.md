@@ -2,6 +2,7 @@
 
 A separate copy of the UNO console game where one player can be **Claude**, connected over MCP.
 Your original UNO project is untouched. If nobody is named Claude, this plays exactly like the normal game.
+Based on the version with the save file system (`SaveFile.java`); results are still written to `savefile.txt`.
 
 ## Import into Eclipse
 1. File > Import > General > **Existing Projects into Workspace**

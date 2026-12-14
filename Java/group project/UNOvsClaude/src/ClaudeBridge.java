@@ -96,19 +96,20 @@ public class ClaudeBridge {
 	}
 
 	// Called every time a turn starts, so Claude can see whose turn it is and what the top card is.
-	public static void update(Player[] all, Player current, Card top, boolean reverse) {
+	public static void update() {
 		if (!active) return;
 		synchronized (lock) {
-			players = all;
-			acting = current;
-			topCard = top;
-			reversed = reverse;
+			players = Game.state.getNumPlayers();
+			acting = Game.state.getCurrentPlayer();
+			topCard = Game.state.getCurrentCard();
+			reversed = Game.state.getReverse();
 			version++;
 			lock.notifyAll();
 		}
 	}
 
 	public static void log(String event) {
+		if (Game.ui != null) Game.ui.event(event); // the GUI shows the recent events too
 		if (!active) return;
 		synchronized (lock) {
 			events.add(event);
@@ -134,14 +135,15 @@ public class ClaudeBridge {
 
 	// Replaces input.nextInt(). Humans type in the console; Claude answers through the MCP tools.
 	// kind is "card" (pick a card number, 0 = draw) or "color" (1-4, same as the console menu).
-	public static int readInt(Player[] all, Player actor, Card top, boolean reverse, Scanner input, String kind) {
-		if (!isClaude(actor)) return input.nextInt();
+	public static int readInt(Scanner input, String kind) {
+		Player actor = Game.state.getCurrentPlayer();
+		if (!isClaude(actor)) return Game.readHuman(input, kind);
 
 		synchronized (lock) {
-			players = all;
+			players = Game.state.getNumPlayers();
 			acting = actor;
-			topCard = top;
-			reversed = reverse;
+			topCard = Game.state.getCurrentCard();
+			reversed = Game.state.getReverse();
 			waitingFor = kind;
 			version++;
 			lock.notifyAll();
@@ -203,7 +205,7 @@ public class ClaudeBridge {
 			if (number < 1 || number > hand.size())
 				throw new IllegalArgumentException("card_number must be between 1 and " + hand.size() + ".");
 			Card c = hand.get(number - 1);
-			if (!Game.validCard(players, claude, topCard, number - 1))
+			if (!Game.validCard(number - 1))
 				throw new IllegalArgumentException("Card " + number + " (" + c.getColor() + " " + c.getType() + ") can't be played on "
 						+ topCard.getColor() + " " + topCard.getType() + ". Pick a playable card or call draw_card.");
 			played = c.getColor() + " " + c.getType();
@@ -216,12 +218,18 @@ public class ClaudeBridge {
 
 	public static String toolDrawCard() {
 		long before;
+		boolean drawOne = Game.state.getRules().getDrawThenPlay();
+		boolean passing;
 		synchronized (lock) {
 			requireWaiting("card");
+			passing = drawOne && Game.state.getDrawnThisTurn();
 			before = version;
 			waitingFor = null;
 			answers.add(0);
 		}
+		if (passing) return afterSubmit(before, "You passed your turn.");
+		if (drawOne) return afterSubmit(before, "You drew one card. If you can play something you may play it (or call draw_card again to pass), "
+				+ "unless the game already played it for you or passed for you. See the state below.");
 		return afterSubmit(before, "You drew a card. (You can still play any playable card, or draw again.)");
 	}
 
@@ -293,6 +301,8 @@ public class ClaudeBridge {
 		else status = "Waiting for " + (acting == null ? "another player" : acting.getName()) + " to move. Call wait_for_my_turn.";
 		m.put("status", status);
 		m.put("waiting_for_you", waitingFor);
+		if ("card".equals(waitingFor) && Game.state.getRules().getDrawThenPlay())
+			m.put("can_pass", Game.state.getDrawnThisTurn()); // true: you already drew, so draw_card now passes your turn
 
 		Map<String, Object> top = new LinkedHashMap<>();
 		top.put("color", String.valueOf(topCard.getColor()));
@@ -318,7 +328,7 @@ public class ClaudeBridge {
 			cm.put("card_number", i + 1);
 			cm.put("color", String.valueOf(c.getColor()));
 			cm.put("type", String.valueOf(c.getType()));
-			if ("card".equals(waitingFor)) cm.put("playable", Game.validCard(players, claude, topCard, i));
+			if ("card".equals(waitingFor)) cm.put("playable", Game.validCard(i));
 			hand.add(cm);
 		}
 		m.put("your_hand", hand);

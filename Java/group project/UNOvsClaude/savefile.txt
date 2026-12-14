@@ -1,0 +1,31 @@
+RESULTS
+name: Claude
+points: 0
+wins: 0
+losses: 1
+games: 1
+_________________________
+name: Harris
+points: 139
+wins: 1
+losses: 0
+games: 0
+_________________________
+name: TpRedNinja
+points: 105
+wins: 1
+losses: 0
+games: 1
+_________________________
+name: Player 1
+points: 102
+wins: 1
+losses: 0
+games: 1
+_________________________
+name: Player 2
+points: 5
+wins: 0
+losses: 1
+games: 1
+_________________________
